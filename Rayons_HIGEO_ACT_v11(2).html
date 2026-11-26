@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0">
+<meta name="color-scheme" content="only light">
+<meta name="supported-color-schemes" content="light">
+<title>Salle HIGEO — Plan interactif</title>
+<style>
+  :root {
+    color-scheme: only light;
+    --bg-page: #DBD4CD;
+    --bg-card: #ffffff;
+    --bg-plan: #C8BFB6;
+    --shelf-fill: #4F5A60;
+    --shelf-stroke: #363E42;
+    --pillar-fill: #ffffff;
+    --arrow-fill: #F5F2EE;
+    --text-primary: #111827;
+    --text-secondary: #363E42;
+    --text-muted: #4F5A60;
+    --border: #9e9389;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background-color: #DBD4CD !important;
+    background: #DBD4CD !important;
+    color: #111827 !important;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    margin: 0;
+    padding: 8px 10px 24px;
+    forced-color-adjust: none;
+  }
+
+  /* En-tête compact */
+  header {
+    max-width: 1060px;
+    margin: 0 auto 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .header-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .header-logo {
+    height: 28px;
+    width: auto;
+    display: block;
+    flex-shrink: 0;
+  }
+  h1 {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0;
+  }
+  .hint {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+
+  /* Barre de recherche compacte */
+  #search-bar {
+    display: flex;
+    gap: 6px;
+    max-width: 1060px;
+    margin: 0 auto 8px;
+    align-items: center;
+  }
+  #search-input {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 10px;
+    font-size: 13px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-card);
+    color: var(--text-primary);
+  }
+  #search-btn, #tilt-btn {
+    padding: 7px 11px;
+    font-size: 12.5px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  #search-btn {
+    background: #2563eb;
+    color: #ffffff;
+    border-color: #2563eb;
+    font-weight: 500;
+  }
+  #tilt-btn.active {
+    background: rgba(37, 99, 235, 0.16);
+    border-color: #2563eb;
+  }
+  #search-msg {
+    max-width: 1060px;
+    margin: -4px auto 6px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  #search-results {
+    max-width: 1060px;
+    margin: 0 auto 8px;
+    display: none;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--bg-card);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  }
+  #search-results div {
+    padding: 8px 10px;
+    font-size: 12.5px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--border);
+  }
+  #search-results div:hover { background: rgba(37, 99, 235, 0.1); }
+
+  /* Conteneur du plan (scroll horizontal fluide sur petit écran) */
+  .wrap {
+    position: relative;
+    width: 100%;
+    max-width: 1060px;
+    margin: 0 auto;
+    background-color: #C8BFB6 !important;
+    background: #C8BFB6 !important;
+    border: 1px solid #363E42;
+    border-radius: 10px;
+    padding: 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    forced-color-adjust: none;
+  }
+
+  #tilt-stage { perspective: 1600px; }
+  #tilt {
+    transform-style: preserve-3d;
+    transform-origin: 50% 20%;
+    transition: transform 0.45s ease;
+    min-width: 680px;
+  }
+  #tilt.tilted {
+    transform: rotateX(42deg) scale(1.02);
+  }
+  #svg-container svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  /* Forçage strict des couleurs */
+  #svg-container, #svg-container svg {
+    forced-color-adjust: none;
+    color-scheme: only light;
+  }
+  #svg-container .shelf-rect {
+    fill: #4F5A60 !important;
+    stroke: #363E42 !important;
+    stroke-width: 1.4px !important;
+  }
+  #svg-container .pillar-ellipse {
+    fill: #ffffff !important;
+    stroke: #363E42 !important;
+    stroke-width: 1.4px !important;
+  }
+  #svg-container .arrow-shape {
+    fill: #F5F2EE !important;
+    stroke: #363E42 !important;
+    stroke-width: 1px !important;
+    opacity: 0.88;
+  }
+  #svg-container .aisle-line {
+    stroke: #C8BFB6 !important;
+    stroke-opacity: 0.55 !important;
+    stroke-dasharray: 4 3;
+    stroke-width: 0.9px !important;
+  }
+
+  /* Étiquettes interactives (fond blanc pur #ffffff, sauf REVUES qui garde son bleu) */
+  .svg-interactive-label { cursor: pointer; transition: opacity 0.15s; }
+  .svg-interactive-label:not([data-cell-id="EpsrXSo3tBz1jDiAckv--64"]):not([data-cell-id="EpsrXSo3tBz1jDiAckv--62"]) rect {
+  fill: #ffffff !important;
+}
+  }
+  .svg-interactive-label:hover rect,
+  .svg-interactive-label.selected rect {
+    stroke: #1d4ed8 !important;
+    stroke-width: 2.2px !important;
+  }
+
+  /* Illumination très visible de l'étiquette mère lors d'une recherche */
+  @keyframes labelBounceGlow {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.16); }
+  }
+  .svg-interactive-label.search-hit {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: labelBounceGlow 0.65s ease-in-out 5;
+  }
+  .svg-interactive-label.search-hit rect {
+    fill: #fde047 !important;
+    stroke: #dc2626 !important;
+    stroke-width: 3.5px !important;
+  }
+  .svg-interactive-label.search-hit text {
+    fill: #7f1d1d !important;
+    font-weight: 800 !important;
+  }
+
+  /* Infobulle Desktop */
+  #tooltip {
+    position: fixed;
+    display: none;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: var(--text-primary);
+    width: 310px;
+    max-width: 92vw;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+    z-index: 9999;
+    pointer-events: auto;
+  }
+  #tooltip .tt-title { font-size: 13.5px; font-weight: 700; margin-bottom: 2px; padding-right: 20px; }
+  #tooltip .tt-summary { font-size: 11px; color: var(--text-secondary); margin-bottom: 6px; }
+  #tooltip .tt-scroll { max-height: 240px; overflow-y: auto; border-top: 1px solid var(--border); padding-top: 4px; }
+  #tooltip table { width: 100%; border-collapse: collapse; }
+  #tooltip td { padding: 4px 2px; vertical-align: top; border-bottom: 1px solid var(--border); }
+  #tooltip .cote { font-weight: 600; font-size: 12px; color: #1d4ed8; }
+  #tooltip .desc { font-weight: 400; font-size: 11px; color: var(--text-secondary); }
+  #tooltip .nums { font-size: 10.5px; color: var(--text-muted); text-align: right; white-space: nowrap; }
+  #tooltip tr.hit { animation: flash 1.6s ease-out 2; }
+  @keyframes flash { 0%, 100% { background: transparent; } 30% { background: rgba(251, 191, 36, 0.45); } }
+  #tooltip .tt-close {
+    position: absolute; top: 8px; right: 10px; cursor: pointer; font-size: 18px;
+    color: var(--text-muted); line-height: 1; background: none; border: none; padding: 0 4px;
+  }
+
+  /* Image et lien dans l'infobulle personnalisée (ex. REVUES) */
+  #tooltip .tt-media {
+    width: 100%;
+    max-height: 145px;
+    object-fit: cover;
+    border-radius: 6px;
+    margin: 6px 0 8px;
+    display: block;
+    border: 1px solid var(--border);
+  }
+  #tooltip .tt-links {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 6px;
+  }
+  #tooltip .tt-link {
+    display: block;
+    padding: 6px 9px;
+    background: #2563eb;
+    color: #ffffff !important;
+    text-decoration: none;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    text-align: center;
+  }
+  #tooltip .tt-link:hover {
+    background: #1d4ed8;
+  }
+ 
+
+  /* Sur mobile : infobulle ancrée en bas d'écran */
+  @media (max-width: 768px) {
+    #tooltip {
+      left: 8px !important;
+      right: 8px !important;
+      bottom: 8px !important;
+      top: auto !important;
+      width: auto !important;
+      max-width: none !important;
+      border-radius: 12px;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.25);
+    }
+    #tooltip .tt-scroll { max-height: 36vh; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-brand">
+    <img class="header-logo" src="Globe et colonne classique_sana_AP.png" alt="Logo Histoire et Géographie" />
+    <h1>Salle HIS-GEO (étage 1) — Fonds Histoire &amp; Géographie  &amp; Religion</h1>
+  </div>
+  <span class="hint">Touchez ou survolez une étiquette</span>
+</header>
+
+<div id="search-bar">
+  <input id="search-input" type="text" placeholder="Cote ou sujet (ex. 944, 953 HOU, Urbanisme)..." />
+  <button id="search-btn">Chercher</button>
+  <button id="tilt-btn">3D</button>
+</div>
+<div id="search-msg"></div>
+<div id="search-results"></div>
+
+<div class="wrap">
+  <div id="tilt-stage">
+    <div id="tilt">
+      <div id="svg-container">
+        <svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1058 471" id="ge-svg-XqhzlY0qf2LO4CQCYZ22">
+          <rect x="0" y="0" width="1058" height="471" fill="#C8BFB6" />
+          <g>
+            <g data-cell-id="0">
+              <g data-cell-id="1">
+                <!-- Travées d'étagères -->
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--27"><g transform="translate(0.5,0.5)"><rect class="shelf-rect" fill="#4F5A60" stroke="#363E42" stroke-width="1.4" x="187" y="190" width="460" height="80" transform="rotate(-90,417,230)" pointer-events="all"/></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--28"><g><path class="aisle-line" d="M 187 230 L 647 230" fill="none" transform="rotate(90,417,230)" pointer-events="all"/></g></g>
+                <g data-cell-id="E1boBc_40WDmyb9eSX1b-1"><g transform="translate(0.5,0.5)"><rect class="shelf-rect" fill="#4F5A60" stroke="#363E42" stroke-width="1.4" x="-64" y="80" width="240" height="80" transform="rotate(-90,56,120)" pointer-events="all"/></g></g>
+                <g data-cell-id="E1boBc_40WDmyb9eSX1b-2"><g transform="translate(0.5,0.5)"><ellipse class="pillar-ellipse" fill="#ffffff" stroke="#363E42" stroke-width="1.4" cx="56" cy="285" rx="40" ry="40" pointer-events="all"/></g></g>
+                <g data-cell-id="E1boBc_40WDmyb9eSX1b-17"><g transform="translate(0.5,0.5)"><rect class="shelf-rect" fill="#4F5A60" stroke="#363E42" stroke-width="1.4" x="-9" y="355" width="130" height="80" transform="rotate(-90,56,395)" pointer-events="all"/></g></g>
+                <g data-cell-id="E1boBc_40WDmyb9eSX1b-18"><g transform="translate(0.5,0.5)"><rect class="shelf-rect" fill="#4F5A60" stroke="#363E42" stroke-width="1.4" x="-54" y="190" width="460" height="80" transform="rotate(-90,176,230)" pointer-events="all"/></g></g>
+                <g data-cell-id="E1boBc_40WDmyb9eSX1b-19"><g transform="translate(0.5,0.5)"><rect class="shelf-rect" fill="#4F5A60" stroke="#363E42" stroke-width="1.4" x="66" y="190" width="460" height="80" transform="rotate(-90,296,230)" pointer-events="all"/></g></g>
+                <g data-cell-id="E1boBc_40WDmyb9eSX1b-21"><g transform="translate(0.5,0.5)"><rect class="shelf-rect" fill="#4F5A60" stroke="#363E42" stroke-width="1.4" x="413" y="80" width="240" height="80" transform="rotate(-90,533,120)" pointer-events="all"/></g></g>
+                <g data-cell-id="E1boBc_40WDmyb9eSX1b-22"><g transform="translate(0.5,0.5)"><ellipse class="pillar-ellipse" fill="#ffffff" stroke="#363E42" stroke-width="1.4" cx="533" cy="285" rx="40" ry="40" pointer-events="all"/></g></g>
+                <g data-cell-id="E1boBc_40WDmyb9eSX1b-23"><g transform="translate(0.5,0.5)"><rect class="shelf-rect" fill="#4F5A60" stroke="#363E42" stroke-width="1.4" x="468" y="355" width="130" height="80" transform="rotate(-90,533,395)" pointer-events="all"/></g></g>
+                <g data-cell-id="E1boBc_40WDmyb9eSX1b-25"><g transform="translate(0.5,0.5)"><rect class="shelf-rect" fill="#4F5A60" stroke="#363E42" stroke-width="1.4" x="427" y="190" width="460" height="80" transform="rotate(-90,657,230)" pointer-events="all"/></g></g>
+                <g data-cell-id="E1boBc_40WDmyb9eSX1b-29"><g transform="translate(0.5,0.5)"><rect class="shelf-rect" fill="#4F5A60" stroke="#363E42" stroke-width="1.4" x="666" y="190" width="460" height="80" transform="rotate(-90,896,230)" pointer-events="all"/></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--15"><g transform="translate(0.5,0.5)"><rect class="shelf-rect" fill="#4F5A60" stroke="#363E42" stroke-width="1.4" x="547" y="190" width="460" height="80" transform="rotate(-90,777,230)" pointer-events="all"/></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--29"><g transform="translate(0.5,0.5)"><rect class="shelf-rect" fill="#4F5A60" stroke="#363E42" stroke-width="1.4" x="896" y="80" width="240" height="80" transform="rotate(-90,1016,120)" pointer-events="all"/></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--31"><g transform="translate(0.5,0.5)"><ellipse class="pillar-ellipse" fill="#ffffff" stroke="#363E42" stroke-width="1.4" cx="1016" cy="285" rx="40" ry="40" pointer-events="all"/></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--32"><g transform="translate(0.5,0.5)"><rect class="shelf-rect" fill="#4F5A60" stroke="#363E42" stroke-width="1.4" x="951" y="355" width="130" height="80" transform="rotate(-90,1016,395)" pointer-events="all"/></g></g>
+
+                <!-- Lignes centrales des rayonnages -->
+                <g data-cell-id="vqOtRqNPrV1gtHg0bNtW-22"><g><path class="aisle-line" d="M -9 395 L 121 395" fill="none" transform="rotate(90,56,395)"/></g></g>
+                <g data-cell-id="vqOtRqNPrV1gtHg0bNtW-25"><g><path class="aisle-line" d="M -64 120 L 176 120" fill="none" transform="rotate(90,56,120)"/></g></g>
+                <g data-cell-id="vqOtRqNPrV1gtHg0bNtW-34"><g><path class="aisle-line" d="M -54 230 L 406 230" fill="none" transform="rotate(90,176,230)"/></g></g>
+                <g data-cell-id="vqOtRqNPrV1gtHg0bNtW-35"><g><path class="aisle-line" d="M 66 240 L 526 240" fill="none" transform="rotate(90,296,240)"/></g></g>
+                <g data-cell-id="vqOtRqNPrV1gtHg0bNtW-37"><g><path class="aisle-line" d="M 468 395 L 598 395" fill="none" transform="rotate(90,533,395)"/></g></g>
+                <g data-cell-id="vqOtRqNPrV1gtHg0bNtW-38"><g><path class="aisle-line" d="M 414 120 L 654 120" fill="none" transform="rotate(90,534,120)"/></g></g>
+                <g data-cell-id="vqOtRqNPrV1gtHg0bNtW-40"><g><path class="aisle-line" d="M 427 230 L 887 230" fill="none" transform="rotate(90,657,230)"/></g></g>
+                <g data-cell-id="vqOtRqNPrV1gtHg0bNtW-41"><g><path class="aisle-line" d="M 667 230 L 1127 230" fill="none" transform="rotate(90,897,230)"/></g></g>
+                <g data-cell-id="vqOtRqNPrV1gtHg0bNtW-43"><g><path class="aisle-line" d="M 712 395 L 842 395" fill="none" transform="rotate(90,777,395)"/></g></g>
+                <g data-cell-id="vqOtRqNPrV1gtHg0bNtW-44"><g><path class="aisle-line" d="M 657 120 L 897 120" fill="none" transform="rotate(90,777,120)"/></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--16"><g><path class="aisle-line" d="M 547 230 L 1007 230" fill="none" transform="rotate(90,777,230)"/></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--30"><g><path class="aisle-line" d="M 897 120 L 1137 120" fill="none" transform="rotate(90,1017,120)"/></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--33"><g><path class="aisle-line" d="M 951 395 L 1081 395" fill="none" transform="rotate(90,1016,395)"/></g></g>
+
+                <!-- Flèches de sens de lecture -->
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--46"><g transform="translate(0.5,0.5)"><path class="arrow-shape" fill="#F5F2EE" stroke="#363E42" stroke-width="1" d="M 76 364.5 L 124 364.5 L 124 361 L 136 366 L 124 371 L 124 367.5 L 76 367.5 Z" transform="rotate(270,106,366)"/></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--47"><g transform="translate(0.5,0.5)"><path class="arrow-shape" fill="#F5F2EE" stroke="#363E42" stroke-width="1" d="M 96 66.55 L 144 66.55 L 144 63.05 L 156 68.05 L 144 73.05 L 144 69.55 L 96 69.55 Z" transform="rotate(90,126,68.05)"/></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--51"><g transform="translate(0.5,0.5)"><path class="arrow-shape" fill="#F5F2EE" stroke="#363E42" stroke-width="1" d="M 196 363.5 L 244 363.5 L 244 360 L 256 365 L 244 370 L 244 366.5 L 196 366.5 Z" transform="rotate(270,226,365)"/></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--52"><g transform="translate(0.5,0.5)"><path class="arrow-shape" fill="#F5F2EE" stroke="#363E42" stroke-width="1" d="M 256 48.55 L 284 48.55 L 284 45.05 L 296 50.05 L 284 55.05 L 284 51.55 L 256 51.55 Z" transform="rotate(90,254,50.05)"/></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--53"><g transform="translate(0.5,0.5)"><path class="arrow-shape" fill="#F5F2EE" stroke="#363E42" stroke-width="1" d="M 317 363.5 L 365 363.5 L 365 360 L 377 365 L 365 370 L 365 366.5 L 317 366.5 Z" transform="rotate(270,347,365)"/></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--54"><g transform="translate(0.5,0.5)"><path class="arrow-shape" fill="#F5F2EE" stroke="#363E42" stroke-width="1" d="M 337 93.55 L 385 93.55 L 385 90.05 L 397 95.05 L 385 100.05 L 385 96.55 L 337 96.55 Z" transform="rotate(90,367,95.05)"/></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--55"><g transform="translate(0.5,0.5)"><path class="arrow-shape" fill="#F5F2EE" stroke="#363E42" stroke-width="1" d="M 436 364.5 L 484 364.5 L 484 361 L 496 366 L 484 371 L 484 367.5 L 436 367.5 Z" transform="rotate(270,466,366)"/></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--56"><g transform="translate(0.5,0.5)"><path class="arrow-shape" fill="#F5F2EE" stroke="#363E42" stroke-width="1" d="M 486 56.55 L 514 56.55 L 514 53.05 L 526 58.05 L 514 63.05 L 514 59.55 L 486 59.55 Z" transform="rotate(90,492,58.05)"/></g></g>
+                <g data-cell-id="I1kZSlArzal6ZhW0tgM1-5"><g transform="translate(0.5,0.5)"><path class="arrow-shape" fill="#F5F2EE" stroke="#363E42" stroke-width="1" d="M 555 364.5 L 603 364.5 L 603 361 L 615 366 L 603 371 L 603 367.5 L 555 367.5 Z" transform="rotate(270,585,366)"/></g></g>
+                <g data-cell-id="I1kZSlArzal6ZhW0tgM1-6"><g transform="translate(0.5,0.5)"><path class="arrow-shape" fill="#F5F2EE" stroke="#363E42" stroke-width="1" d="M 575 70.55 L 623 70.55 L 623 67.05 L 635 72.05 L 623 77.05 L 623 73.55 L 575 73.55 Z" transform="rotate(90,605,72.05)"/></g></g>
+                <g data-cell-id="I1kZSlArzal6ZhW0tgM1-7"><g transform="translate(0.5,0.5)"><path class="arrow-shape" fill="#F5F2EE" stroke="#363E42" stroke-width="1" d="M 677 364.5 L 725 364.5 L 725 361 L 737 366 L 725 371 L 725 367.5 L 677 367.5 Z" transform="rotate(270,707,366)"/></g></g>
+                <g data-cell-id="I1kZSlArzal6ZhW0tgM1-8"><g transform="translate(0.5,0.5)"><path class="arrow-shape" fill="#F5F2EE" stroke="#363E42" stroke-width="1" d="M 712 60.55 L 740 60.55 L 740 57.05 L 752 62.05 L 740 67.05 L 740 63.55 L 712 63.55 Z" transform="rotate(90,732,62.05)"/></g></g>
+                <g data-cell-id="I1kZSlArzal6ZhW0tgM1-9"><g transform="translate(0.5,0.5)"><path class="arrow-shape" fill="#F5F2EE" stroke="#363E42" stroke-width="1" d="M 796 363.5 L 844 363.5 L 844 360 L 856 365 L 844 370 L 844 366.5 L 796 366.5 Z" transform="rotate(270,826,365)"/></g></g>
+                <g data-cell-id="I1kZSlArzal6ZhW0tgM1-10"><g transform="translate(0.5,0.5)"><path class="arrow-shape" fill="#F5F2EE" stroke="#363E42" stroke-width="1" d="M 816 79.55 L 864 79.55 L 864 76.05 L 876 81.05 L 864 86.05 L 864 82.55 L 816 82.55 Z" transform="rotate(90,846,81.05)"/></g></g>
+                <g data-cell-id="I1kZSlArzal6ZhW0tgM1-11"><g transform="translate(0.5,0.5)"><path class="arrow-shape" fill="#F5F2EE" stroke="#363E42" stroke-width="1" d="M 916 364.5 L 964 364.5 L 964 361 L 976 366 L 964 371 L 964 367.5 L 916 367.5 Z" transform="rotate(270,946,366)"/></g></g>
+                <g data-cell-id="I1kZSlArzal6ZhW0tgM1-12"><g transform="translate(0.5,0.5)"><path class="arrow-shape" fill="#F5F2EE" stroke="#363E42" stroke-width="1" d="M 966 64.55 L 994 64.55 L 994 61.05 L 1006 66.05 L 994 71.05 L 994 67.55 L 966 67.55 Z" transform="rotate(90,970,66.05)"/></g></g>
+
+                <!-- Étiquettes Géographie -->
+                <g data-cell-id="vqOtRqNPrV1gtHg0bNtW-14"><g><rect x="123.5" y="6.05" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#1e3a8a" stroke-width="0.8"/></g><g fill="#1e3a8a" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(149.13,6.65)"><text y="12" x="0"><tspan>Géog.</tspan></text><text y="25.5" x="0"><tspan>humaine</tspan></text></g></g></g>
+                <g data-cell-id="vqOtRqNPrV1gtHg0bNtW-45"><g><rect x="57.25" y="36.05" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#1e3a8a" stroke-width="0.8"/></g><g fill="#1e3a8a" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(82.88,36.65)"><text y="12" x="0"><tspan>Géo</tspan></text><text y="25.5" x="0"><tspan>humaine</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--2"><g><rect x="57.12" y="180" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#1e3a8a" stroke-width="0.8"/></g><g fill="#1e3a8a" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(82.74,180.6)"><text y="12" x="0"><tspan>Géo</tspan></text><text y="25.5" x="0"><tspan>physique</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--5"><g><rect x="57.25" y="400" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#1e3a8a" stroke-width="0.8"/></g><g fill="#1e3a8a" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(82.88,400.6)"><text y="12" x="0"><tspan>Géo</tspan></text><text y="25.5" x="0"><tspan>Théorie</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--6"><g><rect x="123.5" y="160" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#1e3a8a" stroke-width="0.8"/></g><g fill="#1e3a8a" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(149.13,179)"><text><tspan>Atlas</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--7"><g><rect x="123.5" y="200" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#1e3a8a" stroke-width="0.8"/></g><g fill="#1e3a8a" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(149.13,200.6)"><text y="12" x="0"><tspan>Espaces</tspan></text><text y="25.5" x="0"><tspan>géo</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--8"><g><rect x="123.5" y="240" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#1e3a8a" stroke-width="0.8"/></g><g fill="#1e3a8a" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(149.13,240.6)"><text y="12" x="0"><tspan>Zones</tspan></text><text y="25.5" x="0"><tspan>géo</tspan></text></g></g></g>
+                <g data-cell-id="xU9iyo1yDNNExBea1uql-7"><g><rect x="122.5" y="103.05" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#1e3a8a" stroke-width="0.8"/></g><g fill="#1e3a8a" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="10.5px" font-weight="600"><g transform="translate(148.13,121.5)"><text><tspan>Urbanisme</tspan></text></g></g></g>
+
+                <!-- Étiquettes Histoire -->
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--9"><g><rect x="176.5" y="89" width="52.75" height="32" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="10.2px" font-weight="600"><g transform="translate(202.88,91.5)"><text y="11" x="0"><tspan>Préhistoire</tspan></text><text y="23.5" x="0"><tspan>Antiquité</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--10"><g><rect x="174.75" y="400" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(200.38,400.6)"><text y="12" x="0"><tspan>Histoire</tspan></text><text y="25.5" x="0"><tspan>Théorie</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--11"><g><rect x="249.75" y="90" width="45" height="30" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(272.25,109)"><text><tspan>Rome</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--12"><g><rect x="294.75" y="418" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(320.38,437)"><text><tspan>Grèce</tspan></text></g></g></g>
+                <g data-cell-id="I1kZSlArzal6ZhW0tgM1-13"><g><rect x="297.25" y="40" width="54.75" height="70" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11px" font-weight="600"><g transform="translate(324.63,40)"><text y="12" x="0"><tspan>Histoire</tspan></text><text y="25.5" x="0"><tspan>ancienne</tspan></text><text y="39" x="0"><tspan>Asie</tspan></text><text y="52.5" x="0"><tspan>Afrique</tspan></text><text y="66" x="0"><tspan>Amérique</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--13"><g><rect x="365.5" y="0" width="51.25" height="50" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(391.13,3.4)"><text y="12" x="0"><tspan>Histoire</tspan></text><text y="26" x="0"><tspan>Univers</tspan></text><text y="40" x="0"><tspan>Transv.</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--39"><g><rect x="418.25" y="200" width="45" height="30" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(440.75,200.6)"><text y="12" x="0"><tspan>Histoire</tspan></text><text y="25.5" x="0"><tspan>Europe</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--41"><g><rect x="486.75" y="330" width="45" height="30" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(509.25,330.6)"><text y="12" x="0"><tspan>Îles</tspan></text><text y="25.5" x="0"><tspan>britann</tspan></text></g></g></g>
+                <g data-cell-id="I1kZSlArzal6ZhW0tgM1-4"><g><rect x="528" y="145" width="54.75" height="60" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="10.5px" font-weight="600"><g transform="translate(555.38,155.2)"><text y="11" x="0"><tspan>Allemagne</tspan></text><text y="24.2" x="0"><tspan>et centre</tspan></text><text y="37.4" x="0"><tspan>d'Europe</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--44"><g><rect x="606.5" y="0" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(632.13,19)"><text><tspan>France</tspan></text></g></g></g>
+                <g data-cell-id="France-7e-etagere"><g><rect x="726.5" y="0" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(752.13,19)"><text><tspan>}France</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--18"><g><rect x="777.25" y="0" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(802.88,19)"><text><tspan>Italie</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--19"><g><rect x="843.5" y="10" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11px" font-weight="600"><g transform="translate(869.13,10.6)"><text y="12" x="0"><tspan>Espagne</tspan></text><text y="25.5" x="0"><tspan>Portugal</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--21"><g><rect x="843.5" y="120" width="51.25" height="60" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="10.5px" font-weight="600"><g transform="translate(869.13,123.6)"><text y="11" x="0"><tspan>Russie</tspan></text><text y="24.2" x="0"><tspan>Autres</tspan></text><text y="37.4" x="0"><tspan>pays</tspan></text><text y="50.6" x="0"><tspan>européens</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--23"><g><rect x="843.5" y="310" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(869.13,329)"><text><tspan>Asie</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--24"><g><rect x="897.25" y="280" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(922.88,299)"><text><tspan>Afrique</tspan></text></g></g></g>
+                <g data-cell-id="I1kZSlArzal6ZhW0tgM1-2"><g><rect x="897" y="155" width="51.25" height="40" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11px" font-weight="600"><g transform="translate(922.63,160.6)"><text y="12" x="0"><tspan>Amérique</tspan></text><text y="25.5" x="0"><tspan>du Nord</tspan></text></g></g></g>
+                <g data-cell-id="I1kZSlArzal6ZhW0tgM1-3"><g><rect x="963.5" y="120" width="51.25" height="50" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11px" font-weight="600"><g transform="translate(989.13,131.8)"><text y="11" x="0"><tspan>Amérique</tspan></text><text y="24.2" x="0"><tspan>du Sud</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--38"><g><rect x="964.75" y="180" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(990.38,199)"><text><tspan>Océanie</tspan></text></g></g></g>
+
+                <!-- Étiquettes dupliquées -->
+                <g data-cell-id="dup-Antiquite"><g><rect x="246.75" y="15" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11px" font-weight="600"><g transform="translate(272.38,34)"><text><tspan>}Antiquité</tspan></text></g></g></g>
+                <g data-cell-id="dup-Hist-Univers"><g><rect x="418.25" y="405" width="51.25" height="50" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11px" font-weight="600"><g transform="translate(443.88,408.4)"><text y="12" x="0"><tspan>}Histoire</tspan></text><text y="26" x="0"><tspan>Univers</tspan></text><text y="40" x="0"><tspan>Transv.</tspan></text></g></g></g>
+                <g data-cell-id="dup-Hist-Europe"><g><rect x="486.75" y="15" width="45" height="30" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="10.5px" font-weight="600"><g transform="translate(509.25,15.6)"><text y="12" x="0"><tspan>}Histoire</tspan></text><text y="25.5" x="0"><tspan>Europe</tspan></text></g></g></g>
+                <g data-cell-id="dup-Iles-britann"><g><rect x="534.25" y="425" width="45" height="30" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="10.5px" font-weight="600"><g transform="translate(556.75,425.6)"><text y="12" x="0"><tspan>}Îles</tspan></text><text y="25.5" x="0"><tspan>britann</tspan></text></g></g></g>
+                <g data-cell-id="dup-France-6e"><g><rect x="658.25" y="425" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(683.88,444)"><text><tspan>|France</tspan></text></g></g></g>
+                <g data-cell-id="dup-Asie"><g><rect x="897.25" y="425" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11.5px" font-weight="600"><g transform="translate(922.88,444)"><text><tspan>}Asie</tspan></text></g></g></g>
+                <g data-cell-id="dup-Amerique-Nord"><g><rect x="963.5" y="15" width="51.25" height="40" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="10.5px" font-weight="600"><g transform="translate(989.13,20.6)"><text y="12" x="0"><tspan>}Amérique</tspan></text><text y="25.5" x="0"><tspan>du Nord</tspan></text></g></g></g>
+                <g data-cell-id="dup-France-7e"><g><rect x="777.25" y="425" width="51.25" height="30" rx="3" fill="#ffffff" stroke="#293256" stroke-width="0.8"/></g><g fill="#312e81" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11px" font-weight="600"><g transform="translate(802.88,444)"><text><tspan>}}France</tspan></text></g></g></g>
+
+                <!-- Repères fonds voisins -->
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--57"><g><rect x="16" y="6.05" width="38.75" height="30" rx="3" fill="#fef3c7" stroke="#b45309" stroke-width="0.8"/></g><g fill="#78350f" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="9.5px" font-weight="600"><g transform="translate(35.38,9.05)"><text y="10" x="0"><tspan>Litt</tspan></text><text y="21" x="0"><tspan>classique</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--59"><g><rect x="16" y="100" width="38.75" height="30" rx="3" fill="#ffedd5" stroke="#c2410c" stroke-width="0.8"/></g><g fill="#7c2d12" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="10.5px" font-weight="600"><g transform="translate(35.38,119)"><text><tspan>Réligion</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--60"><g><rect x="16" y="359" width="38.75" height="30" rx="3" fill="#fef3c7" stroke="#b45309" stroke-width="0.8"/></g><g fill="#78350f" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="10.5px" font-weight="600"><g transform="translate(35.38,359.6)"><text y="12" x="0"><tspan>Revues</tspan></text><text y="25" x="0"><tspan>Litt</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--62"><g><rect x="976" y="150" width="120" height="30" rx="4" fill="#1e3a8a" transform="rotate(-90,1036,165)"/></g><g fill="#ffffff" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" transform="rotate(-90,1036,165)" font-size="13px" font-weight="700"><g transform="translate(1036,170)"><text><tspan>NOUVEAUTES</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--63"><g><rect x="1017.25" y="380" width="38.75" height="30" rx="3" fill="#fee2e2" stroke="#b91c1c" stroke-width="0.8"/></g><g fill="#7f1d1d" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="11px" font-weight="700"><g transform="translate(1036.63,399)"><text><tspan>DAEU</tspan></text></g></g></g>
+                <g data-cell-id="EpsrXSo3tBz1jDiAckv--64"><g><rect x="1014" y="35.05" width="44" height="30" rx="3" fill="#1e3a8a"/></g><g fill="#ffffff" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" font-size="9.5px" font-weight="700"><g transform="translate(1036,53.5)"><text><tspan>REVUES</tspan></text></g></g></g>
+              </g>
+            </g>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="tooltip"></div>
+
+<script>
+const shelfTables = {
+  "Géo Théorie": [
+    ["91:167", "Méthodologie", 16],
+    ["91(02)", "Manuels", 19],
+    ["91(03)", "Dictionnaires - Lexiques", 18],
+    ["91(091)", "Histoire de la géographie", 25],
+    ["91(092)", "Biographies de géographes", 5],
+    ["910.1", "Théorie, généralités & géographie quantitative", 46],
+    ["910.26", "Cartographie", 65],
+    ["910.41", "Voyages", 2],
+    ["911", "Géographie générale", 32]
+  ],
+  "Géo physique": [
+    ["911.2", "Géographie physique", 15],
+    ["911.2:550", "Sciences annexes", 4],
+    ["911.2:551.1/.4", "Géologie générale", 35],
+    ["911.2:551.2", "Géodynamique interne", 14],
+    ["911.2:551.3", "Géodynamique de surface", 8],
+    ["911.2:551.46/.49", "Océanographie & Hydrologie", 52],
+    ["911.2:551.5", "Météorologie & Climatologie", 45],
+    ["911.2:551.7-8", "Stratigraphie, Paléogéographie & Pétrographie", 6],
+    ["911.2:574", "Biogéographie, Écologie & Pollution", 91],
+    ["911.2:581.9", "Géographie botanique", 10]
+  ],
+  "Géo humaine": [
+    ["911.3", "Géographie humaine", 53],
+    ["911.3:31", "Statistique & Démographie", 23],
+    ["911.3:32", "Géopolitique", 71],
+    ["911.3:338", "Géographie économique", 23],
+    ["911.3:339", "Répartition, consommation & Pays en développement", 13],
+    ["911.3:38", "Commerce, Communication, Transport & Tourisme", 46]
+  ],
+  "Géog. humaine": [
+    ["911.3:620", "Sources d'énergie", 18],
+    ["911.3:627", "Aménagement des cours d'eau et des côtes", 27],
+    ["911.3:63", "Géographie rurale & Agriculture", 66],
+    ["911.3:93", "Géographie historique", 8],
+    ["911.9:3", "Géographie appliquée (aspect social)", 8]
+  ],
+  "Urbanisme": [
+    ["911.9:711", "Aménagement du territoire & Urbanisme", 179]
+  ],
+  "Atlas": [
+    ["912", "Atlas", 79]
+  ],
+  "Espaces géo": [
+    ["913", "Géographie universelle", 29],
+    ["913(211)", "Régions froides", 6],
+    ["913(213)", "Zones arides et tropicales", 19],
+    ["913(22)", "Îles", 8],
+    ["913(23)", "Montagnes", 10],
+    ["913(25)", "Déserts", 5],
+    ["913(262)", "Méditerranée", 27]
+  ],
+  "Zones géo": [
+    ["914", "Géographie de l'Europe", 42],
+    ["914.1/.2", "Grande-Bretagne et Irlande", 9],
+    ["914.3", "Europe centrale", 7],
+    ["914.30", "Allemagne", 7],
+    ["914.4", "France", 75],
+    ["914.4:3", "France - Géographie économique et humaine", 53],
+    ["914.4:32", "France - Géopolitique des régions", 4],
+    ["914.4:35", "France - Géographie physique", 7],
+    ["914.41", "France de l'Ouest, Nord-Ouest & Îles Atlantiques", 9],
+    ["914.42", "France du Nord-Est", 1],
+    ["914.426/.428", "France du Nord", 5],
+    ["914.43/.44", "France de l'Est", 3],
+    ["914.434/.436", "Paris & Bassin parisien", 24],
+    ["914.45/.46", "France du Centre", 2],
+    ["914.47", "France du Sud-Ouest", 3],
+    ["914.48", "France du Sud", 3],
+    ["914.49", "France du Sud-Est", 7],
+    ["914.5", "Géographie de l'Italie", 13],
+    ["914.6", "Espagne et Portugal", 11],
+    ["914.7", "Géographie de la Russie", 30],
+    ["914.8", "Géographie des pays scandinaves", 5],
+    ["914.92", "Géographie des Pays-Bas", 2],
+    ["914.93", "Géographie de la Belgique", 1],
+    ["914.94", "Géographie de la Suisse", 2],
+    ["914.95", "Géographie de la Grèce", 1],
+    ["914.95/.98", "Balkans", 3],
+    ["914.98", "Roumanie", 2],
+    ["915", "Géographie de l'Asie", 11],
+    ["915-011", "Géographie du Moyen-Orient", 17],
+    ["915-012", "Géographie de l'Extrême-Orient", 1],
+    ["915.1", "Géographie de la Chine", 20],
+    ["915.2", "Géographie du Japon", 14],
+    ["915.4", "Géographie de l'Inde", 9],
+    ["915.5", "Géographie de l'Iran", 3],
+    ["915.7", "Partie asiatique de Russie", 3],
+    ["915.9", "Sud-Est asiatique", 25],
+    ["916", "Géographie de l'Afrique", 27],
+    ["916.1/.5", "Afrique du Nord", 28],
+    ["916.2", "Égypte", 5],
+    ["916.5", "Maghreb", 2],
+    ["916.6", "Afrique noire", 32],
+    ["916.7", "Afrique orientale & Afrique centrale", 6],
+    ["916.8", "Afrique du Sud", 7],
+    ["916.9", "Îles (Madagascar, Seychelles, Réunion, Maurice...)", 2],
+    ["917", "Géographie - Amérique du Nord", 5],
+    ["917.1", "Canada", 2],
+    ["917.2", "Mexique, Amérique centrale & Amérique latine", 19],
+    ["917.3", "États-Unis", 27],
+    ["917.29", "Antilles", 3],
+    ["917/918", "Géographie des Amériques", 23],
+    ["918", "Géographie - Amérique du Sud", 36],
+    ["919", "Océanie & Régions polaires", 17],
+    ["919.5", "Guides de voyage - Europe", 12],
+    ["919.6", "Guides de voyage - Asie", 5],
+    ["919.7", "Guides de voyage - Afrique", 4],
+    ["919.8", "Guides de voyage - Amérique", 5],
+    ["919.9", "Guides de voyage - Océanie", 1]
+  ],
+  "Histoire Théorie": [
+    ["929", "Généalogie & Héraldique", 6],
+    ["929(03)", "Dictionnaire généalogique", 1],
+    ["930(03)", "Dictionnaire d'histoire générale", 21],
+    ["930(07)", "Exercices - Dissertation historique", 45],
+    ["930(081)", "Polygraphies", 1],
+    ["930(082.2)", "Mélanges & Recueils offerts à un historien", 9],
+    ["930(084.4)", "Atlas historique", 23],
+    ["930.1", "Théorie et philosophie de l'histoire", 186],
+    ["930.2", "Méthodologie historique", 67],
+    ["930.24", "Chronologie", 1],
+    ["930.25", "Archivistique", 4],
+    ["930.4", "Archéologie", 37],
+    ["930.4(3)", "Archéologie (Proche-Orient)", 27],
+    ["930.4(44)", "Archéologie (France)", 57],
+    ["930.5", "Numismatique", 15],
+    ["930.6", "Épigraphie", 9],
+    ["930.7", "Paléographie", 7]
+  ],
+  "Préhistoire Antiquité": [
+    ["930.8:571", "Préhistoire", 39],
+    ["930.8:571(03)", "Préhistoire (Dictionnaires)", 1],
+    ["930.8:571(44)", "Préhistoire (France)", 3],
+    ["931", "Histoire ancienne", 40],
+    ["931(03)", "Antiquité - Dictionnaires", 6],
+    ["931(07)", "Exercices pratiques d'histoire ancienne", 1],
+    ["931(021)", "Traités généraux", 1],
+    ["931(022)", "Manuels généraux", 1],
+    ["931(093)", "Sources", 2],
+    ["931:2", "Religions de l'Antiquité", 19],
+    ["931:3", "Sociétés de l'Antiquité", 19],
+    ["931:008", "Civilisations de l'Antiquité", 21],
+    ["931:26", "Église primitive", 5],
+    ["931:29", "Mythologie", 7],
+    ["931:29(03)", "Mythologie (Dictionnaires)", 1],
+    ["931:32", "Histoire politique en général", 3],
+    ["931:33", "Histoire économique", 12],
+    ["931:34", "Institutions", 1],
+    ["931:355", "Armée et soldats", 4],
+    ["931:656.6", "Histoire maritime de l'Antiquité", 4],
+    ["932", "Égypte ancienne", 79],
+    ["932(03)", "Égypte ancienne (Dictionnaires)", 1],
+    ["932:2", "Égypte ancienne (Religion)", 1],
+    ["933", "Judée antique", 6],
+    ["935", "Perse, Chaldée & Assyrie", 29],
+    ["935.5", "Asie mineure", 16]
+  ],
+  "}Antiquité": [
+    ["936", "Europe \"barbare\" (Celtes, Gaule, Ibérie, Germanie...)", 31],
+    ["936.3", "Germanie", 4],
+    ["936.4", "Gaule", 64],
+    ["936.5", "Ibérie", 7],
+    ["936.6", "Celtes & Grande-Bretagne antique", 6]
+  ],
+  "Rome": [
+    ["937", "Histoire romaine", 95],
+    ["937(023)", "Manuels. Précis. Guides", 17],
+    ["937(081)", "Polygraphies. Recueils d'articles d'un même historien", 1],
+    ["937(093)", "Sources", 1],
+    ["937:2", "Religion", 44],
+    ["937:3", "Histoire sociale et économique", 42],
+    ["937:008", "Civilisation", 52],
+    ["937:32", "Histoire politique en général", 9],
+    ["937:33", "Économie", 2],
+    ["937:34", "Droit", 1],
+    ["937:35", "Administration", 2],
+    ["937:325", "Expansion", 3],
+    ["937:326", "Esclavage", 1],
+    ["937:342", "Institutions", 3],
+    ["937:355", "Armée", 13],
+    ["937.01", "La Royauté. 753-510 av. J. C.", 5],
+    ["937.01/.03", "Conquête de l'Italie. 509-264 av. J. C.", 2],
+    ["937.02", "La République. 510-31 av. J. C.", 35],
+    ["937.04", "Guerres puniques. 264-146 av. J. C.", 8],
+    ["937.05", "Guerres civiles. 146-31 av. J. C.", 28],
+    ["937.06", "Empire. 31 av. J. C. – 476 après J. C.", 101],
+    ["937.07", "Empire constitutionnel. 31 av. J. C. – 476 après J. C.", 8],
+    ["937.08", "Empire absolu. De Dioclétien à Romulus Augustulus 284-476", 10],
+    ["937.08/.09", "Division de l'Empire. 395-476", 2],
+    ["937.09", "Division de l'Empire. 395-476", 5],
+    ["937.1/.9", "Histoire régionale de l'Italie ancienne", 8],
+    ["937.5", "Histoire des Étrusques", 11],
+    ["937.6", "Urbs Roma", 60],
+    ["937.8", "Italie ancienne (Régions)", 9]
+  ],
+  "Grèce": [
+    ["938", "Histoire grecque", 79],
+    ["938(022)", "Précis", 1],
+    ["938(023)", "Manuels. Guides", 3],
+    ["938(093)", "Sources", 2],
+    ["938:2", "Religion", 68],
+    ["938:3", "Histoire sociale et économique", 65],
+    ["938:008", "Civilisation", 64],
+    ["938:008(03)", "Dictionnaires de civilisation grecque", 1],
+    ["938:32", "Histoire politique", 22],
+    ["938:325", "Expansion", 3],
+    ["938:342", "Institutions en général", 6],
+    ["938:352", "Institutions des cités", 12],
+    ["938:355", "Armées et soldats", 23],
+    ["938.01", "Époque mythique", 11],
+    ["938.01/.02", "Époque mythique et développement des états", 1],
+    ["938.01/.08", "Histoire de la Grèce par périodes", 1],
+    ["938.01/.09", "Histoire de la Grèce (Vue d'ensemble)", 1],
+    ["938.02", "Développement des états. 776-500 av. J. C.", 5],
+    ["938.03", "Guerres médiques. 500-449 av. J. C.", 8],
+    ["938.04", "Hégémonie d'Athènes. 449-429 av. J. C.", 9],
+    ["938.05", "Guerre du Péloponnèse. 431-404 av. J. C.", 6],
+    ["938.06/.07", "Hégémonie de Sparte, Thèbes et Macédoine", 1],
+    ["938.07", "Hégémonie de la Macédoine. 362-146 av. J. C.", 15],
+    ["938.08", "Période Hellénistique. 323-146 av. J. C.", 17],
+    ["938.09", "Domination romaine. 146 av. J. C. – 323 après J. C.", 5],
+    ["938.1", "Macédoine", 2],
+    ["938.2", "Thessalie. Épire", 2],
+    ["938.3", "Acarnanie. Étolie. Locride. Doride. Phocide. Ithaque", 6],
+    ["938.4", "Béotie. Mégare. Eubée. Thèbes", 2],
+    ["938.5", "Attique. Athènes", 17],
+    ["938.6", "Péloponnèse", 1],
+    ["938.9", "Messénie. Laconie (Sparte)", 10]
+  ],
+  "Histoire Ancienne Asie Afrique Amérique": [
+    ["939", "Histoire ancienne de l'Asie mineure et de l'Afrique", 5],
+    ["939.1", "Îles grecques. Crète", 4],
+    ["939.2", "Asie mineure occidentale. Byzance", 9],
+    ["939.3", "Asie mineure orientale", 3],
+    ["939.4", "Syrie. Palestine. Arabie", 8],
+    ["939.5", "Asie septentrionale occidentale", 2],
+    ["939.6", "Asie méridionale centrale", 1],
+    ["939.7", "Afrique (Numidie, Carthage)", 48],
+    ["939.7(093)", "Afrique antique (Sources)", 1],
+    ["939.7:2", "Religions de l'Afrique antique", 2],
+    ["939.8", "Asie méridionale et orientale", 2],
+    ["939.97", "Anciennes civilisations américaines", 37]
+  ],
+  "Histoire Univers Transv.": [
+    ["94", "Histoire générale du Moyen-Âge, des époques moderne et contemporaine", 87],
+    ["94(02)", "Manuels", 3],
+    ["94(73)", "Histoire générale (États-Unis)", 1],
+    ["94(093)", "Sources", 1],
+    ["94:008", "Histoire générale de la civilisation", 90],
+    ["94:2", "Histoire religieuse générale", 8],
+    ["94:21", "Histoire comparée des religions", 2],
+    ["94:25", "Histoire du christianisme", 8],
+    ["94:26/28", "Histoire de l'orthodoxie et du protestantisme", 4],
+    ["94:27", "Histoire du catholicisme", 4],
+    ["94:283/289", "Histoire du Protestantisme", 2],
+    ["94:297", "Histoire de l'Islam", 30],
+    ["94:3", "Histoire économique et sociale", 113],
+    ["94:3(03)", "Dictionnaire d'histoire économique et sociale", 1],
+    ["94:31", "Démographie historique", 16],
+    ["94:32", "Vie et partis politiques", 76],
+    ["94:32\"19\"", "Politique, XXe siècle", 2],
+    ["94:32(03)", "Dictionnaire de science politique", 1],
+    ["94:325", "Histoire de la colonisation", 7],
+    ["94:325.3", "Histoire de la colonisation. Décolonisation", 70],
+    ["94:326", "Histoire de l'esclavage", 5],
+    ["94:327", "Relations internationales", 103]
+  ],
+  "}Histoire Univers Transv.": [
+    ["94:33", "Histoire économique (jusqu'en 1918)", 32],
+    ["94:331", "Histoire du travail", 2],
+    ["94:335", "Histoire du socialisme", 2],
+    ["94:355", "Histoire militaire", 42],
+    ["94:5", "Histoire des sciences", 25],
+    ["94:539.16", "Histoire de l'énergie nucléaire", 1],
+    ["94:656.6", "Histoire maritime", 25],
+    ["94:910.4", "Voyages. Exploration", 32],
+    ["94(=924)", "Histoire juive. Antisémitisme", 60],
+    ["94(=927)", "Le monde arabe", 2],
+    ["94\"18/19\"", "Histoire générale XIXe-XXe siècles", 2],
+    ["94\"19\"", "Histoire générale du monde contemporain", 119],
+    ["94\"20\"", "Histoire générale XXIe siècle", 4]
+  ],
+  "Histoire Europe": [
+    ["940", "Histoire d'Europe", 56],
+    ["940:008", "Civilisation", 48],
+    ["940:3", "Histoire économique (jusqu'en 1918) et histoire sociale", 35],
+    ["940:325", "Expansion européenne", 16],
+    ["940.1", "Histoire de l'Europe au Moyen-Âge", 93],
+    ["940.1(03)", "Dictionnaires du Moyen-Âge", 3],
+    ["940.1:008", "Civilisation", 114],
+    ["940.1:2", "Histoire religieuse", 99]
+  ],
+  "}Histoire Europe": [
+    ["940.1:3", "Histoire économique et histoire sociale", 85],
+    ["940.1:32", "Histoire politique de l'Europe du MA", 7],
+    ["940.11", "375-843 (Haut Moyen-Âge)", 19],
+    ["940.14", "843-1096 (Moyen-Âge central)", 12],
+    ["940.18", "1096-1270 (Croisades)", 4],
+    ["940.19", "1270-1492 (Bas Moyen-Âge)", 9],
+    ["940.2", "Histoire de l'Europe aux époques moderne et contemporaine", 57],
+    ["940.2(079)", "Concours et examens d'histoire moderne", 3],
+    ["940.2:008", "Civilisation. Epoquue moderne et contemporaine", 50],
+    ["940.2:2", "Histoire religieuse. Epoques moderne et contemporaine", 44],
+    ["940.2:3", "Histoire économique (jusqu'en 1918) et histoire sociale", 37],
+    ["940.2:32", "Vie et partis politiques. Epoquue moderne et contemporaine", 20],
+    ["940.27/.28", "L'Europe de 1789 à 1914", 1],
+    ["940.3", "Europe 18e et 19e siècles", 41],
+    ["940.3:3", "Histoire sociale à l'époque contemporaine", 69],
+    ["940.3:32", "Histoire politique de l'Europe aux 18e et 19e siècles", 23],
+    ["940.4", "L'Europe au 20e siècle", 58],
+    ["940.41", "L'Europe dans la Première Guerre mondiale", 43],
+    ["940.42", "L'Europe dans la Deuxième Guerre mondiale", 125],
+    ["940.5", "L'Europe de la Guerre Froide", 28],
+    ["940.55", "Depuis 1944", 2],
+    ["940.6", "Histoire de la construction européenne", 29]
+  ],
+  "Îles britann": [
+    ["941", "Histoire des Iles britanniques", 5],
+    ["941.1", "Histoire d'Écosse", 13],
+    ["941.5", "Histoire d'Irlande", 21],
+    ["942", "Histoire d'Angleterre", 42],
+    ["942(02)", "Manuels d'histoire d'Angleterre", 1]
+  ],
+  "}Îles britann": [
+    ["942:008", "Civilisation", 38],
+    ["942:2", "Histoire religieuse", 4],
+    ["942:3", "Histoire économique (jusqu'en 1918) et histoire sociale", 41],
+    ["942:32", "Vie et partis politiques", 13],
+    ["942:325", "Empire britannique et colonisation", 17],
+    ["942.01/.04", "Moyen-Âge", 16],
+    ["942.05", "Les Tudor. 1485-1603", 22],
+    ["942.05/.06", "XVIe-XVIIe siècles", 2],
+    ["942.06", "1603-1714 (Les Stuart & la Révolution)", 23],
+    ["942.07", "1714-1837 (Les Hanovre)", 7],
+    ["942.08", "Depuis 1837 . Victoria...", 81],
+    ["942.09", "Époque contemporaine (XXe siècle)", 19]
+  ],
+  "Allemagne et centre d'Europe": [
+    ["943", "Histoire d'Allemagne", 33],
+    ["943(-2.1)", "Histoire de Berlin", 9],
+    ["943:2", "Histoire religieuse", 3],
+    ["943:3", "Histoire économique (jusqu'en 1918) et histoire sociale", 8],
+    ["943:008", "Civilisation", 10],
+    ["943:008(03)", "Dictionnaires de civilisation allemande", 1],
+    ["943:32", "Vie et partis politiques", 3],
+    ["943:325", "Expansion et colonies allemandes", 1],
+    ["943.01/.02", "Moyen-Âge et jusqu'en 1519", 16],
+    ["943.03/.07", "1519-1866", 9],
+    ["943.08", "Depuis 1866 (Empire & Reich)", 112],
+    ["943.08(-11)", "République démocratique (RDA)", 3],
+    ["943.08(-15)", "République fédérale (RFA)", 8],
+    ["943.09", "Allemagne réunifiée", 6],
+    ["943.6", "Autriche", 19],
+    ["943.6/.9", "Europe centrale", 23],
+    ["943.7", "Tchécoslovaquie, Slovaquie, Tchéquie", 8],
+    ["943.8", "Pologne", 7],
+    ["943.9", "Hongrie", 6]
+  ],
+  "France": [
+    ["944", "Histoire de France", 70],
+    ["944(03)", "Dictionnaires d'histoire de France", 11],
+    ["944:008", "Civilisation française", 34],
+    ["944:093", "Sources manuscrites. Archives", 4],
+    ["944:1", "Philosophie et historiographie française", 23],
+    ["944:2", "Histoire religieuse de la France", 132],
+    ["944:2\"18/19\"", "Histoire religieuse contemporaine", 1],
+    ["944:2(03)", "Dictionnaire d'histoire religieuse", 1],
+    ["944:3", "Histoire sociale de la France", 225],
+    ["944:3\"18/19\"", "Histoire sociale contemporaine", 1],
+    ["944:3(016)", "Bibliographie d'histoire sociale", 1],
+    ["944:31", "Histoire démographique", 41],
+    ["944:32", "Vie et partis politiques", 149],
+    ["944:325", "Expansion coloniale. Décolonisation", 78],
+    ["944:325(03)", "Dictionnaire de la colonisation française", 2]
+  ],
+  "|France": [
+    ["944:326", "Histoire de l'armée et de la marine", 16],
+    ["944:33", "Histoire économique (jusqu'en 1918)", 164],
+    ["944:34", "Famille, parenté, vie privée", 86],
+    ["944:35", "Culture, éducation, mentalités", 93],
+    ["944:36", "Justice, répression, marges", 122],
+    ["944.01", "La France du Moyen-Age", 44],
+    ["944.02", "La dynastie des Capétiens (987-1515)", 121],
+    ["944.028", "Période 1515-1559", 19],
+    ["944.029", "Guerres de religion (1559-1610)", 44],
+    ["944.03", "1610-1789 (Ancien Régime)", 143]
+  ],
+  "}France": [
+    ["944.03", "1610-1789 (Ancien Régime)", 143],
+    ["944.03(03)", "Dictionnaires de l'Ancien Régime", 9],
+    ["944.032", "Louis XIII et Richelieu", 16],
+    ["944.033", "Louis XIV", 73],
+    ["944.034", "Régence et Louis XV", 7],
+    ["944.035", "Louis XVI", 19],
+    ["944.04", "Révolution française et Première République (1789-1804)", 199],
+    ["944.04(03)", "Dictionnaires de la Révolution", 3],
+    ["944.04(093)", "Documents. Sources sur la Révolution française", 4],
+    ["944.046", "Consulat", 12],
+    ["944.05", "Premier Empire", 71],
+    ["944.05(03)", "Dictionnaires du Premier Empire", 1],
+    ["944.05/.08", "Période contemporaine (1800-1940)", 1],
+    ["944.06", "Restauration. 1815-1848", 47],
+    ["944.07", "IIe République & Second Empire", 44],
+    ["944.07(03)", "Dictionnaires du Second Empire", 1],
+    ["944.071", "La Commune de Paris", 33],
+    ["944.072", "Les débuts de la Troisième République (1871-1900)", 69],
+    ["944.073", "La France au 19e siècle (généralités)", 27],
+    ["944.08", "La France au 20ème siècle (généralités)", 62]
+  ],
+  "}}France": [
+    ["944.081", "La Belle Epoque", 30],
+    ["944.082", "Première Guerre mondiale en France (1914-1918)", 38],
+    ["944.083", "Entre-deux-guerres (1919-1939)", 32],
+    ["944.084", "Le Front populaire", 26],
+    ["944.085", "La Seconde Guerre mondiale", 139],
+    ["944.086", "La Résistance et la Libération", 39],
+    ["944.087", "L'Après-Guerre (1945-1958)", 73],
+    ["944.088", "Les débuts de la Cinquième République (1958-1968)", 47],
+    ["944.089", "L'après 68", 13],
+    ["944.1/.9", "Histoire régionale (Monaco, Andorre)", 90],
+    ["944.361.1", "Histoire de Paris", 121],
+    ["944.434.6", "Île-de-France", 55]
+  ],
+  "Italie": [
+    ["945", "Histoire d'Italie", 19],
+    ["945:008", "Civilisation", 17],
+    ["945:2", "Histoire religieuse", 4],
+    ["945:3", "Histoire économique (jusqu'en 1918) et histoire sociale", 5],
+    ["945:32", "Vie et partis politiques", 4],
+    ["945.01/.05", "Moyen-Âge italien", 29],
+    ["945.06/.07", "1492-1796 (Renaissance & Époque moderne)", 26],
+    ["945.08", "1796-1870. Risorgimento", 3],
+    ["945.09", "Depuis 1870 (Italie contemporaine)", 23],
+    ["945.631", "Vatican", 1]
+  ],
+  "Espagne Portugal": [
+    ["946", "Histoire d'Espagne", 31],
+    ["946:008", "Civilisation", 30],
+    ["946:2", "Histoire religieuse", 12],
+    ["946:3", "Histoire sociale", 16],
+    ["946:325", "Histoire coloniale", 7],
+    ["946.01", "Espagne du Moyen-Age", 3],
+    ["946.02", "De la conquête musulmane à la Reconquista", 36],
+    ["946.03", "Époque moderne (Siècle d'Or)", 56],
+    ["946.04", "L'Espagne contemporaine. 19ème et 20ème siècle", 24],
+    ["946.06", "Seconde République. Guerre civile (1931-1939)", 29],
+    ["946.07", "La Dictature sous Franco", 17],
+    ["946.08", "La Démocratie (1975-….)", 6],
+    ["946.9", "Histoire du Portugal", 11]
+  ],
+  "Russie Autres pays européens": [
+    ["947", "Histoire de la Russie", 32],
+    ["947:008", "Civilisation", 6],
+    ["947:3", "Histoire économique (jusqu'en 1918) et histoire sociale", 6],
+    ["947:32", "Histoire politique", 5],
+    ["947.01/.083", "Russie avant 1917", 13],
+    ["947.08", "1855-….", 1],
+    ["947.084", "URSS depuis 1917", 61],
+    ["947.084(03)", "Dictionnaires de l'URSS", 1],
+    ["947.09", "CEI 1991 ...", 12],
+    ["947.9", "Pays de l'ex- bloque URSS", 10],
+    ["948", "Histoire des pays scandinaves", 30],
+    ["949.1", "Islande", 2],
+    ["949.2", "Histoire des Pays-Bas", 6],
+    ["949.3", "Belgique. Luxembourg", 10],
+    ["949.4", "Suisse", 5],
+    ["949.5", "Byzance et Grèce", 66],
+    ["949.7", "Balkans. Albanie", 16],
+    ["949.71", "Yougoslavie. Serbie", 6],
+    ["949.8", "Roumanie", 6]
+  ],
+  "Asie": [
+    ["950", "Histoire d'Asie", 30],
+    ["950-011", "Moyen-Orient", 21],
+    ["951", "Histoire de la Chine", 31],
+    ["951:008", "Civilisation", 13],
+    ["951:2", "Religion", 9],
+    ["951:3", "Histoire économique et sociale", 5],
+    ["951.01/.08", "Chine impériale", 8],
+    ["951.09", "République (depuis 1912)", 6],
+    ["951.091", "1919-1949", 3],
+    ["951.092", "1949 ... (République populaire)", 23],
+    ["951.73", "Mongolie", 8],
+    ["951.9", "Corée", 7],
+    ["952", "Japon", 40],
+    ["953", "Pays arabes", 7],
+    ["954", "Inde", 27],
+    ["954(03)", "Dictionnaire de l'Inde", 1],
+    ["954:008(03)", "Dictionnaire de civilisation indienne", 1],
+    ["954:2", "Religions de l'Inde", 1],
+    ["954.9", "Pakistan. Bangladesh", 3],
+    ["955", "Histoire du Proche-Orient", 30],
+    ["956", "Turquie. Asie mineure", 43],
+    ["956(084.4)", "Atlas du Moyen-Orient / Turquie", 2]
+  ],
+  "}Asie": [
+    ["956.43", "Chypre", 1],
+    ["956.5", "Iran", 11],
+    ["956.7", "Irak", 6],
+    ["956.91", "Syrie", 4],
+    ["956.93", "Liban", 9],
+    ["956.94", "Israël", 35],
+    ["956.95", "Jordanie", 1],
+    ["956.96", "Palestine", 19],
+    ["957", "Histoire du monde musulman", 82],
+    ["957.1", "Arabie Saoudite et Emirats", 1],
+    ["958", "Asie centrale", 7],
+    ["958.1", "Afghanistan", 6],
+    ["959", "Asie du Sud-Est", 29]
+  ],
+  "Afrique": [
+    ["960", "Histoire d'Afrique", 57],
+    ["960:008", "Civilisation africaine", 1],
+    ["960:2", "Religions d'Afrique", 1],
+    ["961", "Tunisie. Libye", 12],
+    ["961/965", "Afrique du Nord", 23],
+    ["962", "Égypte", 10],
+    ["963", "Éthiopie", 2],
+    ["964", "Maroc", 11],
+    ["965", "Algérie", 81],
+    ["966", "Afrique de l'Ouest", 15],
+    ["966/969", "Afrique noire", 56],
+    ["967", "Afrique centrale / équatoriale", 3],
+    ["968", "Afrique du Sud", 6],
+    ["969", "Îles : Madagascar, Seychelles, Réunion, Maurice...", 13]
+  ],
+  "Amérique du Nord": [
+    ["970", "Amérique du Nord", 25],
+    ["970/980", "Histoire d'Amérique", 5],
+    ["970/980(03)", "Dictionnaire d'histoire des Amériques", 2],
+    ["971", "Canada", 11],
+    ["972", "Mexique, Amérique centrale, Cuba, Antilles, Nicaragua", 67],
+    ["972.9", "Antilles", 3],
+    ["973", "Histoire des États-Unis", 117],
+    ["973:008", "Civilisation américaine", 71],
+    ["973:2", "Histoire religieuse des États-Unis", 10],
+    ["973:3", "Histoire sociale des États-Unis", 147]
+  ],
+  "}Amérique du Nord": [
+    ["973:3", "Histoire sociale des États-Unis", 147],
+    ["973:32", "Vie et partis politiques aux États-Unis", 61],
+    ["973:33", "Histoire économique des États-Unis", 3],
+    ["973.01/.03", "États-Unis jusqu'en 1789", 32],
+    ["973.04/.08", "XIXe siècle aux États-Unis", 69],
+    ["973.04/.09", "XIXe-XXe siècles aux États-Unis", 2],
+    ["973.09", "XXe siècle aux États-Unis", 115]
+  ],
+  "Amérique du Sud": [
+    ["980", "Amérique latine", 63],
+    ["980:008", "Civilisation latino-américaine", 10],
+    ["980:3", "Histoire économique (jusqu'en 1918) et histoire sociale", 6],
+    ["980:32", "Histoire politique latino-américaine", 7],
+    ["980=60", "Ancien empire espagnol", 16],
+    ["981", "Brésil", 22],
+    ["982", "Argentine. Patagonie", 11],
+    ["983", "Chili", 11],
+    ["984", "Bolivie", 14],
+    ["985", "Pérou", 25],
+    ["986", "Colombie – Équateur", 4],
+    ["987", "Venezuela", 5],
+    ["988", "Guyanes", 1],
+    ["989", "Paraguay. Uruguay", 3]
+  ],
+  "Océanie": [
+    ["990", "Histoire d'Océanie", 25],
+    ["998", "Arctique & Régions polaires", 1]
+  ]
+};
+
+const customTooltips = {
+  "REVUES": {
+    title: "Revues",
+    summary: "Périodiques en salle HIGEO",
+    image: "Perio.jpg",
+    rows: [
+      ["P 235 HIS", "Historiens et géographes"],
+      ["P 383 HIG", "Archéologia"],
+      ["P 743 HIG", "Cahiers de civilisation médiévale : Xe-XIIe siècles"],
+      ["P 954 HIG", "L'Histoire"],
+      ["P 1457 HIG", "Les Dossiers d'archéologie"],
+      ["P 1760 HIG", "La Documentation photographique"]
+      // Ajoutez ou modifiez vos cotes et titres de revues ici
+    ]
+  },
+  "NOUVEAUTES": {
+    title: "Nouveautés",
+    summary: "Sélection des dernières acquisitions en salle HIGEO",
+    image: "Nouveautes_red.jpg", // Adaptez le chemin vers votre image locale
+    imageAlt: "Présentoir des nouveautés",
+    links: [
+      { url: "https://moodle.univ-spn.fr/mod/resource/view.php?id=287509", label: "Page Moodle des Nouveautés" },
+      { url: "https://uspc-bup13.primo.exlibrisgroup.com/discovery/search?query=lds03,contains,29204366X%20OR%20264857542%20OR%20291897576%20OR%20280895429%20OR%20291220592%20OR%20140441816%20OR%20177817615%20OR%20265297672%20OR%20233932313%20OR%20283144068%20OR%20178797871%20OR%20296050083%20OR%20297426370%20OR%20297426370%20OR%20290239648%20OR%20297375040%20OR%20295198028%20OR%20297264516%20OR%20248689193%20OR%20227226100%20OR%20289669766%20OR%20293057958%20OR%2018871085X%20OR%20263180654%20OR%20268459665%20OR%20292034512%20OR%2029055070X%20OR%2029055070X%20OR%20296803960%20OR%20257969365%20OR%20291245420%20OR%20230726771%20OR%20195777670%20OR%20270251340%20OR%20280768834%20OR%20283235373%20OR%20295062436%20OR%20261047906,OR&query=lds03,contains,289964547%20OR%20252893220%20OR%20200130870%20OR%20295167793%20OR%20277199743%20OR%20280479565%20OR%20284211087%20OR%20280351887%20OR%20284105112%20OR%20285227955%20OR%20296672092%20OR%2026736055X%20OR%20284817147%20OR%20286143895%20OR%20286028018%20OR%20261202529%20OR%20242212352%20OR%20295171995%20OR%20283925809%20OR%20283384212%20OR%20283384212%20OR%20288982428%20OR%20237460548%20OR%20296586765%20OR%20281078084%20OR%20284725919%20OR%20184404703%20OR%20260778508%20OR%20282261893%20OR%20293247609%20OR%20291324096%20OR%20291948995%20OR%20292187890%20OR%20294872299%20OR%20293210748%20OR%20279368275%20OR%20284102539%20OR%20279378041%20OR%20286731584,OR&query=lds03,contains,234705566%20OR%20296230448%20OR%20291657591%20OR%2027308819X%20OR%20283345691%20OR%20296764256%20OR%20290247349%20OR%20296670383%20OR%20283782307%20OR%2028280837X%20OR%20291120555%20OR%20295524138%20OR%20277512042%20OR%20285496034%20OR%20290522102%20OR%20257337121%20OR%20297501550%20OR%20254876749%20OR%20252888391%20OR%20297070231%20OR%20297390163%20OR%20293708975%20OR%20290442931%20OR%2029411050X%20OR%20281842272%20OR%20286011689%20OR%20297521640%20OR%20189672277%20OR%20294225641%20OR%20297719777%20OR%20292713045%20OR%20284556564%20OR%2029761679X%20OR%20227037359%20OR%20273110586%20OR%20253538858%20OR%20292388020%20OR%20237464977%20OR%2028315084X,OR&query=lds03,contains,236817205%20OR%20293926107%20OR%20282124144%20OR%20269271678%20OR%2028373857X%20OR%20275652343%20OR%20293923000%20OR%20284276154%20OR%20296270687%20OR%20278417078%20OR%20280166222%20OR%2029433243X%20OR%2029192350X%20OR%20295064595%20OR%20231117876%20OR%20280895461%20OR%20261557297%20OR%20284893013%20OR%20296570788%20OR%20229314821%20OR%20296470074%20OR%20188044760%20OR%2029332638X%20OR%20281250723%20OR%2027197754X%20OR%20291322875%20OR%20291662390%20OR%20272996289%20OR%20297995537%20OR%20282564136%20OR%20293656681%20OR%20297464329%20OR%20293964440%20OR%20296149462%20OR%20199524815%20OR%20273817272%20OR%20291523307%20OR%20296915912%20OR%2029360035X,OR&query=lds03,contains,29360035X%20OR%20264066928%20OR%20291624804%20OR%20246725788%20OR%20273987089%20OR%20203913205%20OR%20229257119%20OR%20235876739%20OR%20189659998%20OR%20296019372%20OR%20265787521%20OR%20286033771%20OR%20275683583%20OR%20297428330%20OR%20284867829%20OR%20297293451%20OR%20296446424%20OR%20291751482%20OR%20295214856%20OR%20240186427%20OR%20297459198%20OR%20293562806%20OR%20297466992%20OR%20248174924%20OR%2029734238X%20OR%20249451069%20OR%20267524781%20OR%20235599190%20OR%20281776415%20OR%20289477026%20OR%20263649458%20OR%20293600910%20OR%20293581185,AND&tab=Everything&search_scope=MyInst_and_CI&sortby=rank&vid=33USPC_BUP13:test&mode=advanced&offset=0", label: "Nouveautés Géographie (Catalogue)" },
+      { url: "https://uspc-bup13.primo.exlibrisgroup.com/discovery/search?query=lds03,contains,298824116%20OR%20271813679%20OR%20190766360%20OR%20283497823%20OR%20297570838%20OR%20292848307%20OR%20264521471%20OR%20267533039%20OR%20280337574%20OR%20284158143%20OR%20294501371%20OR%20240421590%20OR%20151458294%20OR%20253295033%20OR%20265735572%20OR%20284319678%20OR%20293888310%20OR%20045181268%20OR%20282029958%20OR%20283949414%20OR%20229571794%20OR%20291626408%20OR%20290938546%20OR%20197442390%20OR%20271401583%20OR%20290232074%20OR%20285101315%20OR%20258197390%20OR%20196364108%20OR%20275089622%20OR%20290516382%20OR%20292504802,OR&query=lds03,contains,272518956%20OR%20296649708%20OR%20260547492%20OR%20280065574%20OR%20297458221%20OR%20293096511%20OR%20150946589%20OR%20265033403%20OR%20289490006%20OR%20238717968%20OR%20293522758%20OR%20232534012%20OR%20115220038%20OR%20277399912%20OR%20284349631%20OR%20244966974%20OR%20280443714%20OR%20295021152%20OR%2023408684X%20OR%20295575751%20OR%20281774862%20OR%20297270419%20OR%20295572930%20OR%20293540667%20OR%20284403059%20OR%20164119132%20OR%20291022715%20OR%20292377401%20OR%20291053076%20OR%2027302003X%20OR%20296190403%20OR%20283238321%20OR%20293450374%20OR%20293890463%20OR%20199728291%20OR%2027209773X%20OR%20280894651%20OR%20284188573%20OR%20277209145,OR&query=lds03,contains,145480615%20OR%20292728107%20OR%20296691089%20OR%20286067196%20OR%20268779147%20OR%20281080240%20OR%20292021968%20OR%20280525559%20OR%2013782761X%20OR%20297436309%20OR%20285151843%20OR%20290960010%20OR%20297540424%20OR%20296717274%20OR%20297471392%20OR%20291895727%20OR%20285455028%20OR%20275473449%20OR%20256466130%20OR%20258334592%20OR%20146723910%20OR%20296014702%20OR%20129040169%20OR%20185265979%20OR%20284166030%20OR%20260474797%20OR%20296244422%20OR%20285123041%20OR%20291702112%20OR%20253538602%20OR%20297494961%20OR%20294066756%20OR%20291246230,AND&tab=Everything&search_scope=MyInst_and_CI&sortby=title&vid=33USPC_BUP13:test&mode=advanced&offset=0", label: "Nouveautés en Histoire générale (catalogue)" },
+      { url: "https://catalogue.univ-paris13.fr/discovery/search?query=lds03,contains,281487839%20OR%20061144657%20OR%20147191769%20OR%20236937634%20OR%20293577161%20OR%20296005355%20OR%20293301069%20OR%20200229001%20OR%20290948304%20OR%20280338457%20OR%20267239998%20OR%20293965544%20OR%20283346698%20OR%20253901944%20OR%20140561439%20OR%20278692699%20OR%20293632367%20OR%20291714420%20OR%20293417083%20OR%20193887088%20OR%20294134972%20OR%2029330016X%20OR%20292671121%20OR%20272216585%20OR%2018564595X%20OR%20189955708%20OR%20284634077%20OR%20264620135%20OR%20170125564%20OR%20259909106%20OR%20296965596%20OR%20297679481%20OR%20283375981,OR&query=lds03,contains,29025535X%20OR%20276146867%20OR%20291059651%20OR%20283617349%20OR%20291101240%20OR%20275246698%20OR%20269801839%20OR%20267600194%20OR%20281578036%20OR%20194756777%20OR%20297655639%20OR%20265044561%20OR%20152746390%20OR%2029089235X%20OR%20292671857%20OR%20295856939%20OR%20290618487%20OR%2028902000X%20OR%20294430962%20OR%20283858362%20OR%20283968974%20OR%20294362797%20OR%20293508496%20OR%20292435126%20OR%20286301210%20OR%20297639749%20OR%20280682212%20OR%20280835620%20OR%20192445197%20OR%20164413049%20OR%20292325029%20OR%20276956893%20OR%20297104756%20OR%20140714685%20OR%20240996089%20OR%20259930806%20OR%20281191611%20OR%20229035094%20OR%20276665961%20OR%20286874555%20OR%20152993207%20OR%20257058303%20OR%20168765489,AND&tab=Everything&search_scope=MyInst_and_CI&sortby=rank&vid=33USPC_BUP13:BUP13&lang=fr&mode=advanced&offset=0", label: "Nouveautés Europe & France (catalogue)" },
+	  { url: "https://uspc-bup13.primo.exlibrisgroup.com/discovery/search?query=lds03,contains,284517976%20OR%20295187344%20OR%20290543525%20OR%20296719684%20OR%2029557027X%20OR%20272283843%20OR%20294942572%20OR%2028305915X%20OR%20253897033%20OR%20292208510%20OR%20192070002%20OR%20280292236%20OR%20273037986%20OR%20296701416%20OR%20204071593%20OR%20296749885%20OR%20257764100%20OR%2028417131X%20OR%20177647213%20OR%2027019780X%20OR%20294403043%20OR%20286026414%20OR%20293597693%20OR%20295076259%20OR%20292502826%20OR%20292368704%20OR%20285311565%20OR%20117152285%20OR%2029596720X%20OR%20276504240%20OR%20297411055%20OR%20282076069,OR&query=lds03,contains,297494430%20OR%20275269620%20OR%2029519328X%20OR%20285123548%20OR%2029025261X%20OR%20292102488%20OR%20193255901%20OR%2029698552X%20OR%20282280812%20OR%2029523623X%20OR%20285885529%20OR%20294873430%20OR%20290868971%20OR%20283665823%20OR%20291796478%20OR%20195485246%20OR%20257778500%20OR%20283056894%20OR%20283989521%20OR%20281440875%20OR%20297124080%20OR%20294365672%20OR%20281240817%20OR%20293420955%20OR%20282751068%20OR%20292341172%20OR%20295030275%20OR%20292024665%20OR%20296519340%20OR%20284644285%20OR%2029234726X%20OR%20297713590%20OR%20292333099%20OR%20236586351%20OR%20265448999%20OR%20195595769%20OR%20264733282%20OR%20150760817%20OR%20270278435,OR&query=lds03,contains,045261113%20OR%20150039182%20OR%20296919926%20OR%20272856916%20OR%20224552295%20OR%20296698466%20OR%20231841345,AND&tab=Everything&search_scope=MyInst_and_CI&sortby=date_d&vid=33USPC_BUP13:test&mode=advanced&offset=0", label: "Nouveautés Autres Continents (Catalogue)" }
+	]
+  }
+};
+
+// ---------------- Normalisation, synonymes et tolérance aux fautes ----------------
+function normalizeText(str) {
+  return (str || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // Supprime les accents
+    .replace(/['’\-_/.,:;()"]/g, " ") // Remplace ponctuation par espaces
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Dictionnaire sémantique (mot tapé -> termes équivalents présents dans vos cotes/descriptions)
+const synonymMap = {
+  "14 18": ["premiere guerre mondiale", "1914 1918"],
+  "1418": ["premiere guerre mondiale", "1914 1918"],
+  "poilus": ["premiere guerre mondiale"],
+  "39 45": ["seconde guerre mondiale", "deuxieme guerre mondiale"],
+  "3945": ["seconde guerre mondiale", "deuxieme guerre mondiale"],
+  "shoah": ["seconde guerre mondiale", "histoire juive", "antisemitisme"],
+  "holocauste": ["seconde guerre mondiale", "histoire juive"],
+  "medieval": ["moyen age"],
+  "medievale": ["moyen age"],
+  "feodal": ["moyen age"],
+  "feodalite": ["moyen age"],
+  "ville": ["urbanisme", "paris"],
+  "villes": ["urbanisme"],
+  "amenagement": ["urbanisme", "amenagement du territoire"],
+  "carte": ["cartographie", "atlas"],
+  "cartes": ["cartographie", "atlas"],
+  "climat": ["climatologie", "meteorologie"],
+  "environnement": ["ecologie", "biogeographie", "pollution"],
+  "ecologie": ["biogeographie", "pollution"],
+  "mer": ["oceanographie", "histoire maritime"],
+  "mers": ["oceanographie", "histoire maritime"],
+  "ocean": ["oceanographie"],
+  "population": ["demographie"],
+  "urss": ["russie", "sovietique"],
+  "sovietique": ["urss", "russie"],
+  "usa": ["etats unis", "amerique du nord"],
+  "etatsunis": ["etats unis"],
+  "angleterre": ["iles britanniques", "grande bretagne"],
+  "royaume uni": ["iles britanniques", "angleterre", "grande bretagne"],
+  "gb": ["iles britanniques", "grande bretagne"],
+  "espagne": ["iberie", "espagne et portugal"],
+  "grece": ["grecque", "attique", "athenes", "sparte"],
+  "rome": ["romaine", "urbs roma", "etrusques"],
+  "antiquite": ["histoire ancienne", "rome", "grece", "egypte ancienne"],
+  "colonies": ["colonisation", "decolonisation", "empire britannique"],
+  "empire": ["premier empire", "second empire", "empire britannique", "empire espagnol"]
+};
+
+// Distance de Levenshtein (tolérance aux fautes d'orthographe)
+function levenshtein(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 99;
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost
+      );
+    }
+  }
+  return dp[a.length][b.length];
+}
+
+// Vérifie si un mot de la requête correspond approximativement à un mot de la cible
+function fuzzyTokenMatch(queryToken, targetTokens) {
+  if (queryToken.length < 3) {
+    return targetTokens.some(t => t.startsWith(queryToken));
+  }
+  const stem = queryToken.endsWith("s") && queryToken.length > 4 ? queryToken.slice(0, -1) : queryToken;
+  const maxErrors = queryToken.length >= 7 ? 2 : (queryToken.length >= 4 ? 1 : 0);
+
+  return targetTokens.some(t => {
+    if (t.includes(queryToken) || t.includes(stem)) return true;
+    if (maxErrors > 0 && levenshtein(queryToken, t) <= maxErrors) return true;
+    return false;
+  });
+}
+
+// ---------------- Infobulles et étiquettes SVG ----------------
+const tooltip = document.getElementById("tooltip");
+let hideTimer = null;
+const labelElements = {};
+let activeCell = null;
+let highlightTimer = null;
+
+function clearSearchHits() {
+  clearTimeout(highlightTimer);
+  document.querySelectorAll(".svg-interactive-label.search-hit").forEach(el => {
+    el.classList.remove("search-hit");
+  });
+}
+
+function triggerLabelHighlight(el) {
+  clearSearchHits();
+  if (!el) return;
+  void el.offsetWidth;
+  el.classList.add("search-hit");
+  highlightTimer = setTimeout(() => {
+    el.classList.remove("search-hit");
+  }, 3200);
+}
+
+function setSelectedCell(cell) {
+  if (activeCell) activeCell.classList.remove("selected");
+  activeCell = cell;
+  if (activeCell) activeCell.classList.add("selected");
+}
+
+function closeTooltip() {
+  tooltip.style.display = "none";
+  setSelectedCell(null);
+}
+
+function renderRowsTable(rows, countLabel) {
+  let html = `<div class="tt-scroll"><table>`;
+  rows.forEach(([cote, desc, count], i) => {
+    const rightCol = count !== undefined ? `<td class="nums">${count} ${countLabel}</td>` : ``;
+    html += `<tr data-row="${i}"><td><span class="cote">${cote}</span>${desc ? '<br><span class="desc">' + desc + '</span>' : ''}</td>${rightCol}</tr>`;
+  });
+  html += `</table></div>`;
+  return html;
+}
+
+function renderTooltip(key, closable) {
+  const custom = customTooltips[key];
+  if (custom) {
+    let html = closable ? `<div class="tt-close" title="Fermer">&times;</div>` : ``;
+    html += `<div class="tt-title">${custom.title || key}</div>`;
+
+    if (custom.rows && custom.rows.length > 0) {
+      const summaryText = custom.summary ? `${custom.summary} &middot; ` : "";
+      html += `<div class="tt-summary">${summaryText}${custom.rows.length} titre(s)</div>`;
+    } else if (custom.summary) {
+      html += `<div class="tt-summary">${custom.summary}</div>`;
+    }
+
+    if (custom.image) {
+      html += `<img class="tt-media" src="${custom.image}" alt="${custom.imageAlt || key}" />`;
+    }
+
+    if (custom.rows && custom.rows.length > 0) {
+      html += renderRowsTable(custom.rows, "fasc.");
+    }
+
+    if (custom.links && custom.links.length > 0) {
+      html += `<div class="tt-links">`;
+      custom.links.forEach(l => {
+        html += `<a class="tt-link" href="${l.url}" target="_blank" rel="noopener noreferrer">${l.label}</a>`;
+      });
+      html += `</div>`;
+    } else if (custom.linkUrl) {
+      html += `<a class="tt-link" href="${custom.linkUrl}" target="_blank" rel="noopener noreferrer">${custom.linkLabel || "Ouvrir le lien"}</a>`;
+    }
+    return html;
+  }
+
+  const rows = shelfTables[key];
+  if (!rows) return "";
+  const totalTitres = rows.reduce((s, r) => s + (Number(r[2]) || 0), 0);
+  let html = closable ? `<div class="tt-close" title="Fermer">&times;</div>` : ``;
+  html += `<div class="tt-title">${key}</div>`;
+  html += `<div class="tt-summary">${rows.length} cote(s) &middot; ${totalTitres} titres au total</div>`;
+  html += renderRowsTable(rows, "t.");
+  return html;
+}
+
+function positionTooltip(clientX, clientY) {
+  if (window.innerWidth <= 768) return;
+  const tipWidth = 310;
+  const tipHeight = tooltip.offsetHeight || 220;
+  let left = clientX + 14;
+  let top = clientY + 14;
+  if (left + tipWidth > window.innerWidth - 10) left = Math.max(10, clientX - tipWidth - 14);
+  if (top + tipHeight > window.innerHeight - 10) top = Math.max(10, window.innerHeight - tipHeight - 10);
+  tooltip.style.left = left + "px";
+  tooltip.style.top = top + "px";
+}
+
+function showTip(e, key, cell, pinned) {
+  clearTimeout(hideTimer);
+  const isMobile = window.innerWidth <= 768;
+  tooltip.innerHTML = renderTooltip(key, pinned || isMobile);
+  tooltip.style.display = "block";
+  setSelectedCell(cell);
+
+  const closeBtn = tooltip.querySelector(".tt-close");
+  if (closeBtn) closeBtn.addEventListener("click", closeTooltip);
+
+  if (!isMobile && e) {
+    positionTooltip(e.clientX, e.clientY);
+  }
+}
+
+function scheduleHide() {
+  if (window.innerWidth <= 768) return;
+  hideTimer = setTimeout(closeTooltip, 260);
+}
+tooltip.addEventListener("mouseenter", () => clearTimeout(hideTimer));
+tooltip.addEventListener("mouseleave", scheduleHide);
+
+function getCellText(cellGroup) {
+  const tspans = cellGroup.querySelectorAll("tspan");
+  if (tspans.length > 0) {
+    return Array.from(tspans).map(t => t.textContent).join(" ").replace(/\s+/g, " ").trim();
+  }
+  return (cellGroup.textContent || "").replace(/\s+/g, " ").trim();
+}
+
+function bindSvgLabels() {
+  const svgContainer = document.getElementById("svg-container");
+  const cells = svgContainer.querySelectorAll("g[data-cell-id]");
+  const normalize = (str) => str.toLowerCase().replace(/\s+/g, " ").trim();
+
+  const keyMap = {};
+  Object.keys(shelfTables).forEach(k => { keyMap[normalize(k)] = k; });
+  Object.keys(customTooltips).forEach(k => { keyMap[normalize(k)] = k; });
+
+  cells.forEach(cell => {
+    if (cell.querySelectorAll("g[data-cell-id]").length > 0) return;
+    const textNorm = normalize(getCellText(cell));
+    if (!textNorm) return;
+
+    const matchedKey = keyMap[textNorm];
+    if (matchedKey) {
+      cell.style.pointerEvents = "all";
+      cell.classList.add("svg-interactive-label");
+      cell.addEventListener("mouseenter", (e) => showTip(e, matchedKey, cell, false));
+      cell.addEventListener("mousemove", (e) => showTip(e, matchedKey, cell, false));
+      cell.addEventListener("click", (e) => {
+        e.stopPropagation();
+        showTip(e, matchedKey, cell, true);
+      });
+      cell.addEventListener("mouseleave", scheduleHide);
+
+      if (!labelElements[matchedKey] || cell.getBoundingClientRect().width > labelElements[matchedKey].getBoundingClientRect().width) {
+        labelElements[matchedKey] = cell;
+      }
+    }
+  });
+}
+
+bindSvgLabels();
+
+// ---------------- Recherche intelligente ----------------
+const searchInput = document.getElementById("search-input");
+const searchBtn = document.getElementById("search-btn");
+const searchMsg = document.getElementById("search-msg");
+const searchResults = document.getElementById("search-results");
+
+function openShelfAndHighlight(key, rowIndex) {
+  const el = labelElements[key];
+  if (el) {
+    el.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+    triggerLabelHighlight(el);
+    const rect = el.getBoundingClientRect();
+    showTip({ clientX: rect.left + rect.width / 2, clientY: rect.bottom }, key, el, true);
+  } else {
+    clearSearchHits();
+    showTip(null, key, null, true);
+  }
+
+  const rowEl = tooltip.querySelector(`tr[data-row="${rowIndex}"]`);
+  if (rowEl) {
+    rowEl.scrollIntoView({ block: "center" });
+    rowEl.classList.add("hit");
+  }
+}
+
+function runSearch() {
+  const raw = searchInput.value.trim();
+  const qLower = raw.toLowerCase();
+  searchResults.style.display = "none";
+  searchResults.innerHTML = "";
+  searchMsg.textContent = "";
+  clearSearchHits();
+  if (!raw) return;
+
+  // 1. Gestion des cotes avec suffixe de 3 lettres (ex. "953 HOU" -> "953")
+  const qSansSuffixe3 = qLower.replace(/\s+[a-zàâäéèêëîïôöùûüç]{3}$/i, "").trim();
+
+  // 2. Préparation de la recherche sémantique / tolérante aux fautes
+  const qNorm = normalizeText(raw);
+  const candidateQueries = [qNorm];
+  if (synonymMap[qNorm]) {
+    candidateQueries.push(...synonymMap[qNorm]);
+  }
+  // Expansion mot à mot pour les synonymes simples
+  const rawTokens = qNorm.split(" ").filter(Boolean);
+  rawTokens.forEach(tok => {
+    if (synonymMap[tok]) candidateQueries.push(...synonymMap[tok]);
+  });
+
+  // Regroupe toutes les sources indexées : monographies + revues
+  const searchableSources = Object.entries(shelfTables).map(([key, rows]) => ({ key, rows }));
+  Object.entries(customTooltips).forEach(([key, cfg]) => {
+    if (cfg.rows) searchableSources.push({ key, rows: cfg.rows });
+  });
+
+  const matches = [];
+  searchableSources.forEach(({ key, rows }) => {
+    const keyNorm = normalizeText(key.replace(/^[}|]+/, ""));
+    rows.forEach((row, i) => {
+      const coteLower = row[0].toLowerCase();
+      const descNorm = normalizeText(row[1]);
+      const fullTargetNorm = `${descNorm} ${keyNorm}`.trim();
+      const targetTokens = fullTargetNorm.split(" ").filter(Boolean);
+
+      // Correspondance sur la cote
+      const matchCote =
+        coteLower.startsWith(qLower) ||
+        (qSansSuffixe3 !== qLower && qSansSuffixe3.length > 0 && coteLower === qSansSuffixe3);
+
+      // Correspondance sur les mots, synonymes ou fautes d'orthographe
+      const matchSujet = candidateQueries.some(cand => {
+        if (!cand) return false;
+        if (fullTargetNorm.includes(cand)) return true;
+        const candTokens = cand.split(" ").filter(Boolean);
+        return candTokens.length > 0 && candTokens.every(ct => fuzzyTokenMatch(ct, targetTokens));
+      });
+
+      if (matchCote || matchSujet) {
+        matches.push({ key, row, i, exactCote: matchCote });
+      }
+    });
+  });
+
+  // Trie pour mettre les correspondances exactes de cote en tête
+  matches.sort((a, b) => (b.exactCote ? 1 : 0) - (a.exactCote ? 1 : 0));
+
+  if (matches.length === 0) {
+    searchMsg.textContent = `Aucune cote trouvée pour "${raw}".`;
+    return;
+  }
+  if (matches.length === 1) {
+    const m = matches[0];
+    searchMsg.textContent = `1 résultat : ${m.row[0]} — ${m.key}`;
+    openShelfAndHighlight(m.key, m.i);
+    return;
+  }
+  searchMsg.textContent = `${matches.length} résultats — touchez une cote :`;
+  matches.slice(0, 20).forEach(m => {
+    const div = document.createElement("div");
+    div.innerHTML = `<b>${m.row[0]}</b> — ${m.key}${m.row[1] ? " (" + m.row[1] + ")" : ""}`;
+    div.addEventListener("click", () => {
+      searchResults.style.display = "none";
+      openShelfAndHighlight(m.key, m.i);
+    });
+    searchResults.appendChild(div);
+  });
+  searchResults.style.display = "block";
+}
+
+searchBtn.addEventListener("click", runSearch);
+searchInput.addEventListener("keydown", (e) => { if (e.key === "Enter") runSearch(); });
+
+// ---------------- Vue en biais (3D) ----------------
+const tiltBtn = document.getElementById("tilt-btn");
+const tiltEl = document.getElementById("tilt");
+let tilted = false;
+tiltBtn.addEventListener("click", () => {
+  tilted = !tilted;
+  tiltEl.classList.toggle("tilted", tilted);
+  tiltBtn.classList.toggle("active", tilted);
+  tiltBtn.textContent = tilted ? "À plat" : "3D";
+});
+</script>
+</body>
+</html>
