@@ -6,7 +6,6 @@
 <meta name="color-scheme" content="only light">
 <meta name="supported-color-schemes" content="light">
 <title>Salle HIGEO — Plan interactif</title>
-<link rel="icon" href="favicon.png">
 <style>
   :root {
     color-scheme: only light;
@@ -191,7 +190,6 @@
   .svg-interactive-label { cursor: pointer; transition: opacity 0.15s; }
   .svg-interactive-label:not([data-cell-id="EpsrXSo3tBz1jDiAckv--64"]):not([data-cell-id="EpsrXSo3tBz1jDiAckv--62"]) rect {
   fill: #ffffff !important;
-}
   }
   .svg-interactive-label:hover rect,
   .svg-interactive-label.selected rect {
@@ -241,6 +239,30 @@
   #tooltip table { width: 100%; border-collapse: collapse; }
   #tooltip td { padding: 4px 2px; vertical-align: top; border-bottom: 1px solid var(--border); }
   #tooltip .cote { font-weight: 600; font-size: 12px; color: #1d4ed8; }
+  #tooltip .cote-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  #tooltip .cote-link {
+    display: inline-block;
+    padding: 1px 6px;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: #1d4ed8;
+    background: rgba(37, 99, 235, 0.08);
+    border: 1px solid rgba(37, 99, 235, 0.35);
+    border-radius: 4px;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  #tooltip .cote-link:hover,
+  #tooltip .cote-link:focus-visible {
+    background: rgba(37, 99, 235, 0.18);
+    border-color: #1d4ed8;
+  }
   #tooltip .desc { font-weight: 400; font-size: 11px; color: var(--text-secondary); }
   #tooltip .nums { font-size: 10.5px; color: var(--text-muted); text-align: right; white-space: nowrap; }
   #tooltip tr.hit { animation: flash 1.6s ease-out 2; }
@@ -1088,7 +1110,7 @@ const synonymMap = {
   "antiquite": ["histoire ancienne", "rome", "grece", "egypte ancienne"],
   "colonies": ["colonisation", "decolonisation", "empire britannique"],
   "empire": ["premier empire", "second empire", "empire britannique", "empire espagnol"],
-// --- Géographie : théorie, épistémologie & cartographie ---
+  // --- Géographie : théorie, épistémologie & cartographie ---
   "geographie": ["geo", "geographique", "geographiques", "espace", "territoire", "cartographie", "atlas"],
   "geo": ["geographie", "geographique", "geographiques", "cartographie", "atlas"],
   "theorie": ["methodologie", "epistemologie", "generalites", "theorique"],
@@ -1409,7 +1431,6 @@ const synonymMap = {
   "mythes": ["mythologie", "religions"],
   "rites": ["religion", "religions", "mythologie"]
 };
-
 // Distance de Levenshtein (tolérance aux fautes d'orthographe)
 function levenshtein(a, b) {
   if (Math.abs(a.length - b.length) > 2) return 99;
@@ -1478,11 +1499,18 @@ function closeTooltip() {
   setSelectedCell(null);
 }
 
+function getCatalogueUrl(cote) {
+  const cleanCote = String(cote || "").trim();
+  return `https://catalogue.univ-paris13.fr/discovery/search?query=any,contains,${encodeURIComponent(cleanCote)},AND&tab=BUEM&search_scope=BUEM&vid=33USPC_BUP13:BUP13&lang=fr&mode=advanced&offset=0`;
+}
+
 function renderRowsTable(rows, countLabel) {
   let html = `<div class="tt-scroll"><table>`;
   rows.forEach(([cote, desc, count], i) => {
     const rightCol = count !== undefined ? `<td class="nums">${count} ${countLabel}</td>` : ``;
-    html += `<tr data-row="${i}"><td><span class="cote">${cote}</span>${desc ? '<br><span class="desc">' + desc + '</span>' : ''}</td>${rightCol}</tr>`;
+    const catUrl = getCatalogueUrl(cote);
+    const linkHtml = `<a class="cote-link" href="${catUrl}" target="_blank" rel="noopener noreferrer" title="Chercher la cote ${cote} dans le catalogue">Catalogue &nearr;</a>`;
+    html += `<tr data-row="${i}"><td><div class="cote-row"><span class="cote">${cote}</span>${linkHtml}</div>${desc ? '<br><span class="desc">' + desc + '</span>' : ''}</td>${rightCol}</tr>`;
   });
   html += `</table></div>`;
   return html;
